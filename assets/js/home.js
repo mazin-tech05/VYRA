@@ -200,7 +200,7 @@
     clearInterval(tour.poll);
     frame.dataset.home = FEATURED.id;
     frame.onload = () => { $('#tourLoadingHome').hidden = true; tour.ready = true; };
-    frame.src = FEATURED.tour + '?v=1797042249' + (hash || FEATURED.start);
+    frame.src = FEATURED.tour + '?v=1797043542' + (hash || FEATURED.start);
     frame.hidden = false;
     $('#tourStart').hidden = true;
     $('#tourPosterImg').hidden = true;
