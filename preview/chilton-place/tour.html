@@ -211,7 +211,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 THREE.ColorManagement.enabled = false;
 const $ = (s) => document.querySelector(s);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const ease = (t) => 0.5 - 0.5 * Math.cos(Math.PI * t);  // gentle start and stop, no lurch in the middle
 const smooth = (a, b, t) => { t = clamp((t - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const yawTo = (a, b) => Math.atan2(-(b.x - a.x), -(b.z - a.z));
 const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -227,7 +227,7 @@ const loaderBar = $('#loader .bar i');
 const setLoad = (f) => { loaderBar.style.width = Math.round(f * 100) + '%'; };
 
 // ------------------------------------------------------------------ data
-const tour = await (await fetch('tour.json?v=1795341687')).json();
+const tour = await (await fetch('tour.json?v=1797042249')).json();
 setLoad(.15);
 async function fetchB64(url) {
   const txt = await (await fetch(url)).text();
@@ -235,7 +235,7 @@ async function fetchB64(url) {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out.buffer;
 }
-const depthBuf = new Uint16Array(await fetchB64('depth.txt?v=1795341687'));
+let depthBuf = new Uint16Array(await fetchB64('depth.txt?v=1797042249'));
 setLoad(.3);
 const S = tour.sweeps;
 S.forEach((s) => { s.v = new THREE.Vector3(...s.p); s.fl = new THREE.Vector3(s.p[0], s.p[1] + s.f, s.p[2]); });
@@ -259,16 +259,17 @@ const HI = (!isTouch && big > 1500 && maxTex >= 2048) ? 2048 : 1024;
 
 const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 400);
 camera.rotation.order = 'YXZ';
-let yaw = 0, pitch = -0.05, fov = isTouch ? 80 : 75;
+let yaw = 0, pitch = -0.08, fov = isTouch ? 88 : 86;
 
 // ------------------------------------------------------------------ pano meshes
-const DW = tour.depth.w, DH = tour.depth.h;
+let DW = tour.depth.w, DH = tour.depth.h;
 const geoCache = new Map();
 function depthGeo(n) {
   if (geoCache.has(n)) return geoCache.get(n);
   const off = n * DW * DH;
   const d = (x, y) => depthBuf[off + clamp(y, 0, DH - 1) * DW + ((x % DW) + DW) % DW] / 1000;
   const pos = new Float32Array((DW + 1) * (DH + 1) * 3);
+  const rv = new Float32Array((DW + 1) * (DH + 1));
   const idx = [];
   let k = 0;
   for (let j = 0; j <= DH; j++) {
@@ -279,13 +280,17 @@ function depthGeo(n) {
       const lon = (i / DW - 0.5) * Math.PI * 2;
       const r = (j === 0 || j === DH) ? rowAvg
         : (d(i - 1, j - 1) + d(i, j - 1) + d(i - 1, j) + d(i, j)) / 4;
-      const cl = Math.cos(lat);
+      const cl = Math.cos(lat); rv[k / 3] = r;
       pos[k++] = cl * Math.cos(lon) * r; pos[k++] = Math.sin(lat) * r; pos[k++] = cl * Math.sin(lon) * r;
     }
   }
   for (let j = 0; j < DH; j++) for (let i = 0; i < DW; i++) {
     const a = j * (DW + 1) + i, b = a + 1, c = a + DW + 1, e = c + 1;
-    idx.push(a, c, b, b, c, e);
+    // skip the stretched "rubber sheet" faces that bridge a depth jump (furniture edge -> wall);
+    // the other pano / the backdrop fills those gaps, so moves never smear
+    const jump = (p, q, w) => { const mx = Math.max(rv[p], rv[q], rv[w]), mn = Math.min(rv[p], rv[q], rv[w]); return mx > mn * 1.5 && mx - mn > 0.45; };
+    if (!jump(a, c, b)) idx.push(a, c, b);
+    if (!jump(b, c, e)) idx.push(b, c, e);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -297,19 +302,52 @@ function depthGeo(n) {
 }
 
 const panoVert = `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
-const panoFrag = `uniform samplerCube map; uniform vec3 center; uniform float opacity; uniform float gain; uniform float outdoor; varying vec3 vW;
-void main(){ vec3 d = normalize(vW - center); vec3 c = textureCube(map, d).rgb;
-  gl_FragColor = vec4(clamp(c, 0.0, 1.0), opacity); }`;
+// Both panoramas are projected onto the real 3D surface (like Matterport): a point is coloured by the
+// pano(s) that can actually see it, so the two photos line up instead of ghosting over each other.
+const panoFrag = `uniform samplerCube mapA; uniform samplerCube mapB; uniform sampler2D depA; uniform sampler2D depB;
+uniform vec3 cA; uniform vec3 cB; uniform float mixT; uniform float useB; varying vec3 vW;
+float depthAt(sampler2D d, vec3 dir){ float lon = atan(dir.z, dir.x); float lat = asin(clamp(dir.y / max(length(dir), 1e-4), -1.0, 1.0));
+  return texture2D(d, vec2(lon / 6.2831853 + 0.5, 0.5 - lat / 3.1415927)).r; }
+float vis(sampler2D d, vec3 dir){ float l = length(dir); float z = depthAt(d, dir); if (z < 0.05) return 1.0;
+  return 1.0 - smoothstep(0.07, 0.22, (l - z) / max(l, 0.3)); }
+void main(){ vec3 dA = vW - cA; vec3 colA = textureCube(mapA, dA).rgb;
+  if (useB < 0.5) { gl_FragColor = vec4(colA, 1.0); return; }
+  vec3 dB = vW - cB; vec3 colB = textureCube(mapB, dB).rgb;
+  float wA = (1.0 - mixT) * (0.015 + vis(depA, dA)); float wB = mixT * (0.015 + vis(depB, dB));
+  gl_FragColor = vec4((colA * wA + colB * wB) / max(wA + wB, 1e-5), 1.0); }`;
+const shared = { mapA: { value: null }, mapB: { value: null }, depA: { value: null }, depB: { value: null },
+  cA: { value: new THREE.Vector3() }, cB: { value: new THREE.Vector3() }, mixT: { value: 0 }, useB: { value: 0 } };
 function panoMaterial() {
   return new THREE.ShaderMaterial({
-    uniforms: { map: { value: null }, center: { value: new THREE.Vector3() }, opacity: { value: 1 }, gain: { value: 1 }, outdoor: { value: 0 } },
-    vertexShader: panoVert, fragmentShader: panoFrag, side: THREE.DoubleSide, transparent: true, depthWrite: true, depthTest: true,
+    uniforms: { ...shared, map: { value: null }, center: { value: new THREE.Vector3() }, opacity: { value: 1 }, gain: { value: 1 }, outdoor: { value: 0 } },
+    vertexShader: panoVert, fragmentShader: panoFrag, side: THREE.DoubleSide, transparent: false, depthWrite: true, depthTest: true,
   });
+}
+const depCache = new Map();
+function depTex(n) {
+  if (depCache.has(n)) return depCache.get(n);
+  const off = n * DW * DH, f = new Float32Array(DW * DH);
+  for (let i = 0; i < DW * DH; i++) f[i] = depthBuf[off + i] / 1000;
+  const t = new THREE.DataTexture(f, DW, DH, THREE.RedFormat, THREE.FloatType);
+  t.minFilter = t.magFilter = THREE.NearestFilter; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+  t.colorSpace = THREE.NoColorSpace; t.needsUpdate = true;
+  depCache.set(n, t); return t;
 }
 const sceneA = new THREE.Scene(), sceneB = new THREE.Scene(), sceneUI = new THREE.Scene();
 const meshA = new THREE.Mesh(new THREE.BufferGeometry(), panoMaterial());
 const meshB = new THREE.Mesh(new THREE.BufferGeometry(), panoMaterial());
 sceneA.add(meshA); sceneB.add(meshB);
+// far backdrop (always behind the house) fills any gap with the right view direction
+const backdrop = new THREE.Mesh(new THREE.SphereGeometry(150, 64, 32), panoMaterial());
+backdrop.material.depthWrite = false; backdrop.renderOrder = -1; backdrop.frustumCulled = false; sceneA.add(backdrop);
+function syncShared() {
+  const A = meshA.material.uniforms, B = meshB.material.uniforms;
+  shared.mapA.value = A.map.value; shared.cA.value.copy(A.center.value);
+  if (meshA.userData.n !== undefined) shared.depA.value = depTex(meshA.userData.n);
+  if (trans) { shared.mapB.value = B.map.value; shared.cB.value.copy(B.center.value); shared.depB.value = depTex(meshB.userData.n); shared.useB.value = 1; }
+  else shared.useB.value = 0;
+  backdrop.position.copy(camera.position); backdrop.updateMatrixWorld();
+}
 function setPano(mesh, n, tex) {
   mesh.geometry = depthGeo(n);
   mesh.position.copy(S[n].v);
@@ -330,7 +368,7 @@ function loadCube(n, size) {
   const ent = { tex: null, used: performance.now() };
   // each pano ships as one vertical strip of 6 faces (px,nx,py,ny,pz,nz)
   ent.p = (async () => {
-    const r = await fetch(`strips/${n}_${size}.jpg`);
+    const r = await fetch(`strips/${n}_${size}.jpg?v=1797042249`);
     if (!r.ok) throw new Error('pano ' + key);
     const blob = await r.blob();
     let faces;
@@ -345,19 +383,29 @@ function loadCube(n, size) {
     const t = new THREE.CubeTexture(faces);
     t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.flipY = false;
     t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
-    ent.tex = t; return t;
+    ent.tex = t; queueUpload(t); return t;
   })();
   ent.p.catch(() => texCache.delete(key));
   texCache.set(key, ent);
   return ent.p;
 }
+// push decoded panoramas to the GPU while the viewer is idle, so a move never stalls on an upload
+const uploadQ = [];
+function queueUpload(t) { if (renderer.initTexture) { uploadQ.push(t); pumpUploads(); } }
+function pumpUploads() {
+  if (!uploadQ.length) return;
+  if (trans) { setTimeout(pumpUploads, 120); return; }
+  const t = uploadQ.shift(); try { renderer.initTexture(t); t.userData.ready = true; } catch (e) {}
+  setTimeout(pumpUploads, 30);
+}
 function bestLoaded(n) {
-  for (const sz of [HI, 1024, 512]) { const e = texCache.get(`${n}_${sz}`); if (e && e.tex) { e.used = performance.now(); return e.tex; } }
+  for (const ready of [true, false])
+    for (const sz of [HI, 1024, 512]) { const e = texCache.get(`${n}_${sz}`); if (e && e.tex && (!ready || e.tex.userData.ready || !renderer.initTexture)) { e.used = performance.now(); return e.tex; } }
   return null;
 }
 function evict() {
   // keep GPU memory bounded: at most 3 hi-res cubes, 40 low-res
-  for (const [sz, keep] of [[HI, 3], [512, 40]]) {
+  for (const [sz, keep] of (HI === 1024 ? [[1024, 10], [512, 40]] : [[HI, 3], [1024, 12], [512, 40]])) {
     const list = [...texCache.entries()].filter(([k, e]) => k.endsWith('_' + sz) && e.tex);
     list.sort((a, b) => b[1].used - a[1].used);
     for (const [k, e] of list.slice(keep)) {
@@ -369,23 +417,28 @@ function evict() {
 
 // ------------------------------------------------------------------ floor UI (discs, reticle, nadir badge)
 // navigation markers: soft white circles with a light yellow touch, lying on the floor
-const ringTex = (() => {
+// two looks: resting = barely-there pale yellow; hover = a little deeper
+function ringCanvas(rimA, rimW, glowA) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  const fillG = g.createRadialGradient(128, 128, 20, 128, 128, 104);
-  fillG.addColorStop(0, 'rgba(255,236,170,0.34)'); fillG.addColorStop(1, 'rgba(255,226,140,0.14)');
-  g.fillStyle = fillG; g.beginPath(); g.arc(128, 128, 104, 0, Math.PI * 2); g.fill();
-  g.lineWidth = 13; g.strokeStyle = 'rgba(255,252,240,0.97)'; g.beginPath(); g.arc(128, 128, 106, 0, Math.PI * 2); g.stroke();
-  g.lineWidth = 4; g.strokeStyle = 'rgba(236,200,110,0.95)'; g.beginPath(); g.arc(128, 128, 94, 0, Math.PI * 2); g.stroke();
+  if (rimW > 20) {   // thick donut ring with softened edges
+    g.filter = 'blur(1.2px)'; g.lineWidth = rimW; g.strokeStyle = rimA; g.beginPath(); g.arc(128, 128, 100 - rimW / 2, 0, Math.PI * 2); g.stroke();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t;
+  }
+  if (glowA > 0) { const gr = g.createRadialGradient(128, 128, 70, 128, 128, 120); gr.addColorStop(0, 'rgba(255,236,170,0)'); gr.addColorStop(.75, `rgba(255,232,160,${glowA})`); gr.addColorStop(1, 'rgba(255,232,160,0)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); }
+  g.lineWidth = rimW; g.strokeStyle = rimA; g.beginPath(); g.arc(128, 128, 100, 0, Math.PI * 2); g.stroke();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t;
-})();
+}
+// resting: a thin, barely-there pale yellow ring; hover: a little deeper and bolder
+const ringTex = ringCanvas('rgba(255,246,214,0.58)', 30, 0);
+const ringTexHover = ringCanvas('rgba(236,198,104,0.92)', 30, 0);
 const shadowTex = (() => {
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-  const gr = g.createRadialGradient(64, 64, 30, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  const gr = g.createRadialGradient(64, 64, 30, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
 })();
-const ringGeo = new THREE.PlaneGeometry(0.44, 0.44).rotateX(-Math.PI / 2);
-const shadowGeo = new THREE.PlaneGeometry(0.56, 0.56).rotateX(-Math.PI / 2);
+const ringGeo = new THREE.PlaneGeometry(0.34, 0.34).rotateX(-Math.PI / 2);
+const shadowGeo = new THREE.PlaneGeometry(0.34, 0.34).rotateX(-Math.PI / 2);
 const discs = [];
 function makeMarker(opacity) {
   const g = new THREE.Group();
@@ -400,13 +453,14 @@ function makeMarker(opacity) {
 function buildDiscs(n) {
   discs.forEach((d) => sceneUI.remove(d)); discs.length = 0;
   const here = S[n];
-  for (const m of here.links) {
+  // only points you could walk to directly and whose circle is fully in view from here
+  for (const m of (here.show || here.links)) {
     const dist = here.v.distanceTo(S[m].v);
     if (dist > 9.5) continue;
-    const op = clamp(1.2 - dist / 10, .5, 1);
+    const op = clamp(1.15 - dist / 12, .6, 1);
     const d = makeMarker(op);
     d.position.copy(S[m].fl);
-    d.scale.setScalar(clamp(0.9 + dist * 0.05, 1, 1.4));
+    d.scale.setScalar(clamp(0.95 + dist * 0.04, 1, 1.25));
     d.userData = { ...d.userData, n: m, base: op, s: d.scale.x };
     d.renderOrder = 2;
     sceneUI.add(d); discs.push(d);
@@ -416,8 +470,8 @@ function setMarkerHover(d, on) {
   if (!d) return;
   d.scale.setScalar(d.userData.s * (on ? 1.15 : 1));
   const [ring, sh] = d.userData.mats;
-  ring.opacity = on ? 1 : d.userData.base; sh.opacity = ring.opacity;
-  ring.color.setHex(on ? 0xffe7a8 : 0xffffff);
+  ring.map = on ? ringTexHover : ringTex; ring.needsUpdate = true;
+  ring.opacity = on ? 1 : d.userData.base; sh.opacity = on ? 1 : d.userData.base * .6;
 }
 // reticle following the cursor
 const retC = document.createElement('canvas'); retC.width = retC.height = 128;
@@ -470,11 +524,21 @@ function enterSweep(n, look) {
   drawMini();
   if (!modelReady) setTimeout(() => loadModel().catch(() => {}), 4000);
 }
+function swapWhenReady(n, t) {
+  // swap to the sharper cube only once it is on the GPU and no move is running
+  const go = () => { if (cur !== n) return; if (trans || (renderer.initTexture && !t.userData.ready)) { setTimeout(go, 80); return; } meshA.material.uniforms.map.value = t; evict(); };
+  go();
+}
 function upgrade(n) {
-  loadCube(n, HI).then((t) => { if (cur === n && !trans) { meshA.material.uniforms.map.value = t; } evict(); }).catch(() => {});
+  loadCube(n, HI).then((t) => swapWhenReady(n, t)).catch(() => {});
 }
 function prefetch(n) {
-  for (const m of S[n].links) loadCube(m, 512).catch(() => {});
+  // the points you can see get a sharp copy ready in advance; the rest a light one
+  const shown = S[n].show || S[n].links;
+  (async () => {
+    for (const m of shown) { if (cur !== n) return; await loadCube(m, 1024).catch(() => {}); }
+    for (const m of S[n].links) { if (cur !== n) return; await loadCube(m, 512).catch(() => {}); }
+  })();
 }
 
 // the most open horizontal view from a sweep (used by the guided tour)
@@ -488,18 +552,17 @@ function bestView(n) {
 }
 
 
+let introOn = false;
 async function goTo(n, opts = {}) {
-  if (trans || n === cur) return;
+  if (trans || n === cur || introOn) return;
   if (measuring && !opts.force) return;
   const from = cur;
   const a = S[from].v, b = S[n].v;
   const dist = a.distanceTo(b);
   let tex = bestLoaded(n);
-  if (!tex) tex = await loadCube(n, 512).catch(() => null);
+  if (!tex) tex = await Promise.race([loadCube(n, 1024).catch(() => null), loadCube(n, 512).catch(() => null)]);
   if (!tex) return;
-  // wait briefly for a sharper cube if one is on the way
   const hiP = loadCube(n, HI);
-  tex = await Promise.race([hiP, new Promise((r) => setTimeout(() => r(null), 260))]) || bestLoaded(n) || tex;
   setPano(meshB, n, tex);
   meshB.material.uniforms.opacity.value = 0;
   const startYaw = yaw;
@@ -507,7 +570,7 @@ async function goTo(n, opts = {}) {
   const travel = yawTo(a, b);
   if (opts.face !== undefined) endYaw = startYaw + angDiff(startYaw, opts.face);
   else if (Math.abs(angDiff(yaw, travel)) > 0.75) endYaw = startYaw + angDiff(startYaw, travel) * 0.85;
-  const dur = reduceMotion ? 250 : clamp(650 + dist * 140, 700, 1500) * (opts.slow ? 1.35 : 1) * (parseFloat(params.get("slow")) || 1);
+  const dur = reduceMotion ? 250 : clamp(560 + dist * 110, 650, 1050) * (opts.slow ? 1.35 : 1) * (parseFloat(params.get("slow")) || 1);
   discs.forEach((d) => (d.visible = false)); badge.visible = false; reticle.visible = false;
   if (measuring) clearMeasures();
   return new Promise((resolve) => {
@@ -515,10 +578,10 @@ async function goTo(n, opts = {}) {
   });
 }
 function stepTransition(now) {
-  const T = trans; const t = clamp((now - T.t0) / T.dur, 0, 1); const e = ease(t);
+  const T = trans; const t = window.__freezeT != null ? window.__freezeT : clamp((now - T.t0) / T.dur, 0, 1); const e = ease(t);
   camera.position.lerpVectors(T.a, T.b, e);
   yaw = T.startYaw + (T.endYaw - T.startYaw) * e;
-  meshB.material.uniforms.opacity.value = smooth(0.06, 0.62, t);
+  shared.mixT.value = smooth(0.06, 0.94, t);
   if (t >= 1) {
     const n = T.to;
     trans = null;
@@ -527,7 +590,7 @@ function stepTransition(now) {
     setPano(meshA, n, tex); meshB.material.uniforms.opacity.value = 0; meshB.geometry = new THREE.BufferGeometry();
     enterSweep(n);
     discs.forEach((d) => (d.visible = !measuring));
-    T.hiP.then((hi) => { if (cur === n && !trans) meshA.material.uniforms.map.value = hi; }).catch(() => {});
+    T.hiP.then((hi) => swapWhenReady(n, hi)).catch(() => {});
     writeURL();
     T.resolve();
   }
@@ -607,7 +670,7 @@ stage.addEventListener('pointermove', (e) => {
   const d = pickDisc();
   if (hoverDisc && hoverDisc !== d) setMarkerHover(hoverDisc, false);
   hoverDisc = d;
-  if (d) { setMarkerHover(d, true); reticle.visible = false; stage.classList.add('pointing'); return; }
+  if (d) { setMarkerHover(d, true); loadCube(d.userData.n, HI).catch(() => {}); reticle.visible = false; stage.classList.add('pointing'); return; }
   stage.classList.remove('pointing');
   const hit = pickSurface();
   if (hit && hit.face) {
@@ -644,23 +707,33 @@ stage.addEventListener('wheel', (e) => {
   e.preventDefault();
   fov = clamp(fov + e.deltaY * 0.04, 35, 95);
 }, { passive: false });
-addEventListener('keydown', (e) => {
-  if (mode !== 'walk' || trans) return;
-  if (e.key === 'ArrowLeft') yaw += 0.12;
-  else if (e.key === 'ArrowRight') yaw -= 0.12;
-  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    const fwd = e.key === 'ArrowUp' ? yaw : yaw + Math.PI;
-    let best = null, bs = Infinity;
-    for (const m of S[cur].links) {
-      const da = Math.abs(angDiff(fwd, yawTo(S[cur].v, S[m].v)));
-      const dist = S[cur].v.distanceTo(S[m].v);
-      if (da < 0.6) { const sc = da * 2 + dist * .25; if (sc < bs) { bs = sc; best = m; } }
-    }
-    if (best !== null) goTo(best);
+// keyboard: left/right arrows look around; up/down/W/S walk forward/back; A/D step to the left/right
+function stepTowards(dir) {
+  let best = null, bs = Infinity;
+  for (const m of S[cur].links) {
+    const da = Math.abs(angDiff(dir, yawTo(S[cur].v, S[m].v)));
+    const dist = S[cur].v.distanceTo(S[m].v);
+    if (da < 0.7) { const sc = da * 2 + dist * .25; if (sc < bs) { bs = sc; best = m; } }
   }
+  if (best !== null) { goTo(best); return true; }
+  return false;
+}
+addEventListener('keydown', (e) => {
+  if (mode !== 'walk' || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === 'ArrowLeft') { yaw += 0.08; e.preventDefault(); return; }
+  if (k === 'ArrowRight') { yaw -= 0.08; e.preventDefault(); return; }
+  if (trans) return;
+  let dir = null;
+  if (k === 'ArrowUp' || k === 'w') dir = yaw;
+  else if (k === 'ArrowDown' || k === 's') dir = yaw + Math.PI;
+  else if (k === 'a') dir = yaw + Math.PI / 2;
+  else if (k === 'd') dir = yaw - Math.PI / 2;
+  if (dir === null) return;
+  e.preventDefault(); stopAuto(false);
+  stepTowards(dir);
 });
-
-// ------------------------------------------------------------------ measure
 let measuring = false;
 const measures = [];          // {a, b, line, dots, el}
 let mPending = null;          // first point waiting for the second
@@ -1206,8 +1279,11 @@ function frame(now) {
     camera.fov = fov; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     camera.rotation.set(pitch, yaw, 0);
     if (mode === 'walk') {
-      if (meshA.material.uniforms.map.value) renderer.render(sceneA, camera);
-      if (trans) { renderer.clearDepth(); renderer.render(sceneB, camera); }
+      if (meshA.material.uniforms.map.value) {
+        syncShared();
+        renderer.render(sceneA, camera);
+        if (trans) renderer.render(sceneB, camera);   // same depth buffer: nearest true surface wins, no see-through
+      }
       renderer.clearDepth(); renderer.render(sceneUI, camera);
       if (now - lastMini > 120) drawMini();
       if (measures.length) placeMeasureLabels();
@@ -1257,8 +1333,16 @@ if (deep || params.get('view') === 'walk') {
   $('#btnIntroTour').addEventListener('click', () => go(true));
 }
 
+// finer 3D shape for smoother moves, fetched quietly after the tour is up
+setTimeout(() => fetchB64('depth_hi.txt?v=1797042249').then((buf) => {
+  const hi = new Uint16Array(buf); if (hi.length !== S.length * DW * DH * 4) return;
+  depthBuf = hi; DW *= 2; DH *= 2; geoCache.clear();
+  depCache.forEach((t) => t.dispose()); depCache.clear();
+  if (!trans && meshA.userData.n !== undefined) meshA.geometry = depthGeo(meshA.userData.n);
+}).catch(() => {}), 1500);
+
 // debug / automation hook (harmless in production)
-window.__tour = { goTo, setMode, S, get cur() { return cur; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get mode() { return mode; }, flyInto, startAuto, stopAuto, get camM() { return camM; }, get orbit() { return orbit; }, get pts() { return modelPts; }, setMeasuring, measureClickAt: (x, y) => { setNDC(x, y); measureClick(); }, get measures() { return measures.map((m) => m.a.distanceTo(m.b)); } };
+window.__tour = { goTo, setMode, S, get cur() { return cur; }, get yaw() { return yaw; }, set yaw(v) { yaw = v; }, get pitch() { return pitch; }, set pitch(v) { pitch = v; }, get mode() { return mode; }, flyInto, startAuto, stopAuto, get camM() { return camM; }, get orbit() { return orbit; }, get pts() { return modelPts; }, setMeasuring, measureClickAt: (x, y) => { setNDC(x, y); measureClick(); }, get measures() { return measures.map((m) => m.a.distanceTo(m.b)); } };
 
 </script>
 </body>
