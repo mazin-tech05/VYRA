@@ -227,7 +227,7 @@ const loaderBar = $('#loader .bar i');
 const setLoad = (f) => { loaderBar.style.width = Math.round(f * 100) + '%'; };
 
 // ------------------------------------------------------------------ data
-const tour = await (await fetch('tour.json?v=1797122172')).json();
+const tour = await (await fetch('tour.json?v=1797124010')).json();
 setLoad(.15);
 async function fetchB64(url) {
   const txt = await (await fetch(url)).text();
@@ -516,7 +516,10 @@ function enterSweep(n, look) {
   camera.position.copy(S[n].v);
   if (look !== undefined) yaw = look;
   buildDiscs(n);
-  badge.position.copy(S[n].fl).add(new THREE.Vector3(0, 0.02, 0));
+  // per-point badge size / offset (e.g. a bigger badge where the tripod moved in the wind)
+  const bd = S[n].badge || {};
+  badge.position.copy(S[n].fl).add(new THREE.Vector3(bd.dx || 0, 0.02, bd.dz || 0));
+  badge.scale.setScalar(bd.s || 1);
   badge.visible = true;
   showRoom(n);
   upgrade(n);
