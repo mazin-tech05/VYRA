@@ -964,6 +964,12 @@ function drawPlanTo(cv, levelId, opts) {
   g.clearRect(0, 0, W, H);
   const L = levelById[levelId]; const im = planImgs[levelId];
   let X = planXform(L, W, H, opts.pad, opts.rotate, opts.padTop, opts.padBot);
+  let side = 0;
+  if (opts.frame && opts.sideTop !== undefined) {
+    const X2 = planXform(L, W, H, opts.pad, opts.rotate, opts.sideTop, opts.sideBot);
+    const iw2 = (X2.rot ? L.h : L.w) * X2.sc, room = (W - iw2) / 2 - 16;
+    if (room >= 170 && X2.sc > X.sc * 1.04) { X = X2; side = Math.min(240, room); }
+  }
   if (opts.zoom) {
     const s0 = S[cur]; const sc = Math.min(W, H) / (opts.zoom / L.res);
     const [cx, cy] = planPt(L, s0.v.x, s0.v.z);
@@ -972,7 +978,8 @@ function drawPlanTo(cv, levelId, opts) {
   if (opts.frame) {
     // framed sheet: card behind the plan, level name and a metre scale bar
     const iw = (X.rot ? L.h : L.w) * X.sc, ih = (X.rot ? L.w : L.h) * X.sc;
-    const fx = X.ox - 22, fy = X.oy - 50, fw = iw + 44, fh = ih + 92;
+    // wide screens: captions sit in the side margins so the plan can use the full height
+    const fx = side ? X.ox - side : X.ox - 22, fy = side ? X.oy - 22 : X.oy - 50, fw = side ? iw + side * 2 : iw + 44, fh = side ? ih + 44 : ih + 92;
     g.save();
     g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 40; g.shadowOffsetY = 14;
     g.fillStyle = '#1c1d20'; roundRect(g, fx, fy, fw, fh, 18); g.fill();
@@ -982,30 +989,24 @@ function drawPlanTo(cv, levelId, opts) {
     g.fillText((L.title || '').toUpperCase().split('').join(String.fromCharCode(8202)), fx + 20, fy + 26);
     g.fillStyle = '#a9a59c'; g.font = `500 11px ${FONT}`; g.textAlign = 'right';
     g.fillText(tour.title, fx + fw - 20, fy + 26);
-    const ppm = X.sc / L.res; let m = 5; if (ppm * 5 > fw * .4) m = 2; if (ppm * 2 > fw * .4) m = 1;
+    const ppm = X.sc / L.res; const lim = side ? side - 70 : fw * .4; let m = 5; if (ppm * 5 > lim) m = 2; if (ppm * 2 > lim) m = 1;
     const sx = fx + 20, sy = fy + fh - 22;
+    const note = side ? ['Room sizes are approximate,', 'measured from the 3D scan'] : null;
     g.strokeStyle = '#f4ecd9'; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, sy - 5); g.lineTo(sx, sy); g.lineTo(sx + m * ppm, sy); g.lineTo(sx + m * ppm, sy - 5); g.stroke();
     g.fillStyle = '#cdc5b3'; g.textAlign = 'left'; g.fillText(`${m} m`, sx + m * ppm + 8, sy - 2);
-    if (fw > 520) { g.textAlign = 'right'; g.fillStyle = '#7f7b73'; g.fillText('Room sizes are approximate, measured from the 3D scan', fx + fw - 20, sy - 2); }
+    if (note) { g.textAlign = 'right'; g.fillStyle = '#7f7b73'; g.fillText(note[0], fx + fw - 20, sy - 16); g.fillText(note[1], fx + fw - 20, sy - 2); }
+    else if (fw > 520) { g.textAlign = 'right'; g.fillStyle = '#7f7b73'; g.fillText('Room sizes are approximate, measured from the 3D scan', fx + fw - 20, sy - 2); }
   }
   if (im && im.complete && im.naturalWidth) {
     g.imageSmoothingQuality = 'high';
     if (X.rot) { g.save(); g.translate(X.ox + L.h * X.sc, X.oy); g.rotate(Math.PI / 2); g.drawImage(im, 0, 0, L.w * X.sc, L.h * X.sc); g.restore(); }
     else g.drawImage(im, X.ox, X.oy, L.w * X.sc, L.h * X.sc);
   }
-  const hits = [];
-  const r = opts.dot;
-  S.forEach((s, i) => {
-    if (s.level !== levelId) return;
-    const [x, y] = X.pt(s.v.x, s.v.z);
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2);
-    g.fillStyle = i === cur ? '#d9b871' : 'rgba(244,236,217,.92)'; g.fill();
-    g.lineWidth = 1.5; g.strokeStyle = 'rgba(21,22,24,.85)'; g.stroke();
-    hits.push({ i, x, y });
-  });
   if (opts.labels) {
     g.font = `600 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
     const seen = new Set(); const boxes = [];
+    // capture points count as obstacles, so a label never sits on one
+    S.forEach((s0) => { if (s0.level !== levelId) return; const [px, py] = X.pt(s0.v.x, s0.v.z); boxes.push({ x: px, y: py, w: opts.dot * 2 + 4, h: opts.dot * 2 + 4, dot: true }); });
     const list = L.areas ? L.areas.map((a) => ({ label: a.name, p: X.ppt(a.cx, a.cy), dims: a.official, outdoor: a.out }))
       : roomAnchors[levelId].map((a) => ({ label: a.label, p: X.pt(a.x, a.z), outdoor: a.outdoor }));
     for (const a of list) {
@@ -1034,6 +1035,18 @@ function drawPlanTo(cv, levelId, opts) {
       if (sub) { g.fillStyle = '#d9b871'; g.font = `500 ${f2}px ${FONT}`; g.fillText(sub, x2, y2 + (fsm ? 7.5 : 9)); }
     }
   }
+  const hits = [];
+  const r = opts.dot;
+  S.forEach((s, i) => {
+    if (s.level !== levelId) return;
+    const [x, y] = X.pt(s.v.x, s.v.z);
+    const rr = i === cur ? r * 1.25 : r;
+    g.beginPath(); g.arc(x, y, rr + 2.5, 0, Math.PI * 2); g.fillStyle = 'rgba(21,22,24,.55)'; g.fill();
+    g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2);
+    g.fillStyle = i === cur ? '#e2bf6e' : '#fbf6ea'; g.fill();
+    g.lineWidth = 2; g.strokeStyle = 'rgba(21,22,24,.95)'; g.stroke();
+    hits.push({ i, x, y });
+  });
   if (S[cur].level === levelId) {
     // you-are-here cone
     const s = S[cur]; const [x, y] = X.pt(s.v.x, s.v.z);
@@ -1053,7 +1066,7 @@ function drawPlanTo(cv, levelId, opts) {
   return hits;
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-function drawPlan() { const small = Math.min(innerWidth, innerHeight) < 600; planHit = drawPlanTo(planCv, planLevel, { pad: small ? 22 : 56, padTop: small ? 120 : 112, padBot: small ? 205 : 128, labels: true, dot: small ? 6 : 6.5, cone: 46, rotate: true, frame: true }); }
+function drawPlan() { const small = Math.min(innerWidth, innerHeight) < 600; planHit = drawPlanTo(planCv, planLevel, { pad: small ? 22 : 56, padTop: small ? 120 : 112, padBot: small ? 205 : 128, sideTop: 84, sideBot: 108, labels: true, dot: small ? 6.5 : 7.5, cone: 46, rotate: true, frame: true }); }
 const miniEl = $('#mini'), miniCv = miniEl.querySelector('canvas');
 let lastMini = 0;
 function drawMini() {
