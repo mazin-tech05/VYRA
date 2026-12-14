@@ -93,6 +93,8 @@ h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); line-height: 1.15; }
 /* walkthrough */
 .tour { position: relative; border-radius: 22px; overflow: hidden; background: #0e0f10; box-shadow: var(--shadow); border: 1px solid var(--line-soft); aspect-ratio: 16 / 9; max-width: 100%; }
 .tour iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.sold-badge { display: inline-block; vertical-align: middle; margin-left: .5rem; background: #ffd400; color: #141414; font-size: .9rem; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; padding: .35rem .8rem .35rem 1rem; border-radius: 8px; transform: translateY(-.15em) rotate(-3deg); }
+.sold-stamp { position: absolute; left: 22px; top: 22px; z-index: 3; pointer-events: none; background: #ffd400; color: #141414; font-weight: 900; font-size: 1.3rem; letter-spacing: .24em; text-transform: uppercase; padding: .55rem 1.2rem .55rem 1.45rem; border-radius: 10px; box-shadow: 0 8px 22px rgba(0,0,0,.4); transform: rotate(-4deg); }
 .poster { position: absolute; inset: 0; cursor: pointer; border: 0; padding: 0; background: none; width: 100%; }
 .poster img { width: 100%; height: 100%; object-fit: cover; transition: transform 1.2s var(--ease); }
 .poster:hover img { transform: scale(1.03); }
@@ -229,12 +231,12 @@ body.is-expired main > :not(.expired), body.is-expired .ribbon, body.is-expired 
   </div>
   <div class="head">
     <div>
-      <span class="eyebrow">For sale · Mellons Bay, Auckland · Marketed by Harcourts Howick</span>
+      <span class="eyebrow">Sold · Mellons Bay, Auckland · Marketed by Harcourts Howick</span>
       <div class="agency" title="Listing agency">
         <img src="harcourts-logo.png" alt="Harcourts" onerror="this.remove()">
         <span class="agency-txt"><b>Harcourts</b><small>Howick</small></span>
       </div>
-      <h1>3/2 Chilton Place</h1>
+      <h1>3/2 Chilton Place <span class="sold-badge">Sold</span></h1>
       <div class="sub">Home &amp; granny flat with sea views in Macleans zone</div>
       <div class="stats">
         <span class="stat"><svg viewBox="0 0 24 24"><path d="M4 4h16v16H4zM4 12h16M12 4v16"/></svg><b>120</b> m²</span>
@@ -246,6 +248,7 @@ body.is-expired main > :not(.expired), body.is-expired .ribbon, body.is-expired 
   </div>
 
   <div id="walkthrough" class="tour">
+    <span class="sold-stamp" aria-hidden="true">Sold</span>
     <button class="poster" id="poster" aria-label="Start the 3D walkthrough">
       <img src="cover.jpg" alt="Sunny private courtyard at 3/2 Chilton Place, Mellons Bay">
       <span class="cta"><span class="play"><svg viewBox="0 0 24 24"><path d="M7 5v14l12-7z"/></svg></span><b>Step inside · 3D walkthrough</b></span>
@@ -352,7 +355,7 @@ var PREVIEW_ENDS = new Date('2026-11-29T23:59:59+13:00');
       f.allow = 'fullscreen; xr-spatial-tracking';
       f.setAttribute('allowfullscreen', '');
       tour.appendChild(f);
-      var p = document.getElementById('poster'); if (p) p.remove();
+      var p = document.getElementById('poster'); if (p) p.remove(); var st = document.querySelector('.sold-stamp'); if (st) st.remove();
     }
     f.src = src;
   }
