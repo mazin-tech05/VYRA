@@ -1,0 +1,40 @@
+/* VYRA colour theme: Warm Stone (light). Loaded after styles.css, pages.css and page styles. */
+:root {
+  color-scheme: light;
+  --bg: #f3efe8; --sand: #e9e3d9; --panel: #fbf9f5; --panel2: #efe9df; --panel3: #e0d8cb;
+  --ink: #2b2723; --dim: #4b453e; --muted: #7a7167; --on-gold: #2b2723;
+  --line: rgba(43,39,35, .13); --line-soft: rgba(43,39,35, .07);
+  --gold: #b8913f; --gold-ink: #80601c;
+  --gold-wash: rgba(160,122,48, .1); --gold-line: rgba(160,122,48, .5);
+  --shadow: 0 18px 50px rgba(43,39,35, .1);
+  --ok: #1f8a52; --ok-dot: #2ea65d; --bad: #c8323a;
+}
+body { background: var(--bg); color: var(--ink); }
+body::before { background: var(--bg); }
+/* site header, menus and sticky bars */
+header.site { background: rgba(243,239,232, .9); }
+header.site.over { background: transparent; }
+.dd-panel { background: rgba(251,249,245, .99); box-shadow: 0 30px 70px rgba(43,39,35, .14); }
+.stickybar, .l-subnav, .studio-tabs { background: rgba(243,239,232, .94); }
+/* dark fills with light text */
+.btn { --fill-text: #f3efe8; }
+.btn-gold, .btn-pill, .btn-cream, .btn-line { --fill-text: var(--on-gold); }
+.picker button[aria-selected="true"], .seg button[aria-pressed="true"], .l-subnav a.on { color: #f3efe8; }
+.tchk { border-color: var(--gold-line); }
+.tile:hover .tbox { border-color: var(--gold-line); }
+.dots button { background: rgba(43,39,35, .18); }
+.pill.warn { color: #a8690f; border-color: rgba(168, 105, 15, .4); }
+.pill.ok { border-color: rgba(31, 138, 82, .4); }
+.pill.sold { border-color: rgba(200, 50, 58, .4); }
+.modal { background: rgba(43,39,35, .45); }
+.modal-card { box-shadow: 0 30px 70px rgba(43,39,35, .2); }
+::selection { background: var(--gold); color: var(--on-gold); }
+/* listing preview pages */
+.top { background: rgba(243,239,232, .9) !important; }
+.top .btn:hover { background: rgba(43,39,35, .05); }
+.shot .cap { color: #f6efdf; }
+.agent { background: linear-gradient(135deg, #fbf9f5, #efe9df) !important; box-shadow: var(--shadow); }
+.avatar { background: linear-gradient(135deg, #e0d8cb, #efe9df) !important; }
+.toast { background: #2b2723 !important; color: #f3efe8; }
+.poster .cta, .poster .cta b, .poster .cta span { color: #f6efdf; }
+.agency { box-shadow: 0 6px 20px rgba(43,39,35, .08); }
