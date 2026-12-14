@@ -69,10 +69,30 @@
   let home = D.homes[0];
   // Real listing shown first in the player. Only the 3D tour view uses it; the other
   // demos (plan, photo, privacy, staging) switch back to the sample homes.
-  const FEATURED = {
+  // Real listings shown first in the player (newest first). Only the 3D tour view uses them; the
+  // other demos (plan, photo, privacy, staging) switch back to the sample homes.
+  const SIMPSON = {
+    id: 'simpson',
+    short: '105 Simpson Road',
+    sub: 'Real listing · Ranui',
+    title: '105 Simpson Road, Ranui',
+    poster: 'preview/105-simpson-road/cover.jpg',
+    thumb: 'preview/105-simpson-road/cover-t.jpg',
+    tour: 'preview/105-simpson-road/tour.html',
+    v: '1797217377',
+    page: 'preview/105-simpson-road/',
+    start: '#p18-h505',
+    note: 'A real listing we captured: 105 Simpson Road, Ranui, shown with the agent’s and vendors’ permission. Temporary items were digitally tidied away.',
+    facts: ['Real listing · Harcourts Henderson Heights', 'Two levels · double garage', 'Flexible ground-floor living', '60 viewpoints, both floors'],
+    rooms: [
+      ['Front entrance', '#p18-h505'], ['Lounge', '#p46-h56'], ['Kitchen', '#p33-h611'], ['Main bedroom', '#p55-h191'],
+      ['Upstairs deck', '#p42-h36'], ['Downstairs lounge', '#p3-h323']
+    ]
+  };
+  const CHILTON = {
     id: 'chilton',
     short: '3/2 Chilton Place',
-    sub: 'Real listing · Mellons Bay',
+    sub: 'Sold · Mellons Bay',
     title: '3/2 Chilton Place, Mellons Bay',
     poster: 'preview/chilton-place/cover.jpg',
     thumb: 'preview/chilton-place/cover-t.jpg',
@@ -85,6 +105,10 @@
       ['Bedroom 1', '#p51-h590'], ['Downstairs', '#p13-h419'], ['Lower deck', '#p23-h367']
     ]
   };
+  CHILTON.v = '1797043542';
+  CHILTON.note = 'A real listing we captured: 3/2 Chilton Place, Mellons Bay, shown with the agent’s and vendors’ permission. Personal photos are blurred.';
+  const LISTINGS = [SIMPSON, CHILTON];
+  let FEATURED = LISTINGS[0];
   let featured = true;
   let view = 'tour';
   const cache = {};               // per home + view: rendered canvases and change logs
@@ -98,10 +122,10 @@
   function initHomePick() {
     const host = $('#homePick');
     host.innerHTML = `
-      <button type="button" role="radio" aria-checked="true" data-home="${FEATURED.id}">
-        <span class="hp-th" style="background-image:url('${FEATURED.thumb}')"></span>
-        <span class="hp-tx"><b>${esc(FEATURED.short)}</b><small>${esc(FEATURED.sub)}</small></span>
-      </button>` + D.homes.map((h, i) => `
+      ${LISTINGS.map((L, i) => `<button type="button" role="radio" aria-checked="${i === 0}" data-home="${L.id}">
+        <span class="hp-th" style="background-image:url('${L.thumb}')"></span>
+        <span class="hp-tx"><b>${esc(L.short)}</b><small>${esc(L.sub)}</small></span>
+      </button>`).join('')}` + D.homes.map((h, i) => `
       <button type="button" role="radio" aria-checked="false" data-home="${h.id}">
         <span class="hp-th" style="background-image:url('${h.photos[0].src.replace('.jpg', '-t.jpg')}')"></span>
         <span class="hp-tx"><b>${esc(h.short)}</b><small>${esc(h.suburb)} · ${h.plan.rooms.filter((r) => r.cam).length} rooms in 3D</small></span>
@@ -110,9 +134,10 @@
   }
 
   function setHome(id) {
-    if (id === FEATURED.id) {
-      if (featured) return;
-      featured = true;
+    const real = LISTINGS.find((L) => L.id === id);
+    if (real) {
+      if (featured && FEATURED.id === id) return;
+      featured = true; FEATURED = real;
       $$('#homePick button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.home === id)));
       stopTour(); stopStaging();
       if (view !== 'tour' && picker) picker.select('tour'); else showView('tour');
@@ -141,7 +166,7 @@
     const meta = views[v];
     $('#work-title').textContent = meta.title;
     $('#work-lede').textContent = meta.lede;
-    $('#work-note').textContent = (featured && v === 'tour') ? 'A real listing we captured: 3/2 Chilton Place, Mellons Bay, shown with the agent’s and vendors’ permission. Personal photos are blurred.' : meta.note(home);
+    $('#work-note').textContent = (featured && v === 'tour') ? FEATURED.note : meta.note(home);
     $('#tourRoomsHome').hidden = v !== 'tour' && !(v === 'staging' && STAGING_LIVE);
     if (v === 'tour') renderTourPoster();
     if (v === 'photo') renderPhoto();
@@ -200,7 +225,7 @@
     clearInterval(tour.poll);
     frame.dataset.home = FEATURED.id;
     frame.onload = () => { $('#tourLoadingHome').hidden = true; tour.ready = true; };
-    frame.src = FEATURED.tour + '?v=1797043542' + (hash || FEATURED.start);
+    frame.src = FEATURED.tour + '?v=' + FEATURED.v + (hash || FEATURED.start);
     frame.hidden = false;
     $('#tourStart').hidden = true;
     $('#tourPosterImg').hidden = true;
