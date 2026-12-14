@@ -38,3 +38,12 @@ header.site.over { background: transparent; }
 .toast { background: #2b2723 !important; color: #f3efe8; }
 .poster .cta, .poster .cta b, .poster .cta span { color: #f6efdf; }
 .agency { box-shadow: 0 6px 20px rgba(43,39,35, .08); }
+/* button hovers: fill with gold, never black */
+.btn { --fill: var(--gold); --fill-text: var(--on-gold); }
+.btn-gold { --fill: #8f6d24; --fill-text: #fbf9f5; }
+.btn-gold:hover, .btn-gold:focus-visible { border-color: #8f6d24; }
+.btn-ghost:hover, .btn-ghost:focus-visible { border-color: var(--gold); }
+.btn.gold:hover { background: #8f6d24 !important; border-color: #8f6d24 !important; color: #fbf9f5 !important; }
+.btn:not(.gold):not([class*="btn-"]):hover { background: rgba(43, 39, 35, .06); }
+/* selected tabs and chips: gold instead of near-black */
+.picker button[aria-selected="true"], .seg button[aria-pressed="true"], .l-subnav a.on { background: var(--gold); border-color: var(--gold); color: var(--on-gold); }
