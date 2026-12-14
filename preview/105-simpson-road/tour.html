@@ -227,7 +227,7 @@ const loaderBar = $('#loader .bar i');
 const setLoad = (f) => { loaderBar.style.width = Math.round(f * 100) + '%'; };
 
 // ------------------------------------------------------------------ data
-const tour = await (await fetch('tour.json?v=1797209280')).json();
+const tour = await (await fetch('tour.json?v=1797216922')).json();
 setLoad(.15);
 async function fetchB64(url) {
   const txt = await (await fetch(url)).text();
@@ -1012,17 +1012,26 @@ function drawPlanTo(cv, levelId, opts) {
       if (seen.has(a.label)) continue;
       const [x, y] = a.p;
       const sub = a.dims ? `${a.dims[0].toFixed(1)} × ${a.dims[1].toFixed(1)} m` : '';
-      g.font = `700 12px ${FONT}`; const w1 = g.measureText(a.label).width;
-      g.font = `500 10px ${FONT}`; const w2 = sub ? g.measureText(sub).width : 0;
-      const w = Math.max(w1, w2) + 18, h = sub ? 34 : 22;
+      const fsm = Math.min(innerWidth, innerHeight) < 600, f1 = fsm ? 10 : 12, f2 = fsm ? 8.5 : 10;
+      g.font = `700 ${f1}px ${FONT}`; const w1 = g.measureText(a.label).width;
+      g.font = `500 ${f2}px ${FONT}`; const w2 = sub ? g.measureText(sub).width : 0;
+      const w = Math.max(w1, w2) + (fsm ? 12 : 18), h = sub ? (fsm ? 28 : 34) : (fsm ? 18 : 22);
       // keep the label clear of the gold "you are here" dot
       let y2 = y;
       if (S[cur].level === levelId) { const [cx, cy] = X.pt(S[cur].v.x, S[cur].v.z); if (Math.abs(cx - x) < w / 2 + 10 && Math.abs(cy - y) < h / 2 + 10) y2 = cy + h / 2 + 14; }
-      if (boxes.some((b) => Math.abs(b.x - x) < (b.w + w) / 2 + 4 && Math.abs(b.y - y2) < (b.h + h) / 2 + 2)) continue;
-      boxes.push({ x, y: y2, w, h }); seen.add(a.label);
-      g.fillStyle = 'rgba(21,22,24,.78)'; roundRect(g, x - w / 2, y2 - h / 2, w, h, 10); g.fill();
-      g.fillStyle = a.outdoor ? '#cdc5b3' : '#f4ecd9'; g.font = `700 12px ${FONT}`; g.fillText(a.label, x, sub ? y2 - 7 : y2 + 1);
-      if (sub) { g.fillStyle = '#d9b871'; g.font = `500 10px ${FONT}`; g.fillText(sub, x, y2 + 9); }
+      // never drop a label: if it would overlap another, nudge it to the nearest free spot
+      const hit = (px, py) => boxes.some((b) => Math.abs(b.x - px) < (b.w + w) / 2 + 3 && Math.abs(b.y - py) < (b.h + h) / 2 + 2);
+      let x2 = x;
+      if (hit(x2, y2)) {
+        const st = h + 4, cands = [[0, st], [0, -st], [st * 1.6, 0], [-st * 1.6, 0], [0, 2 * st], [0, -2 * st], [st * 1.6, st], [-st * 1.6, st], [st * 1.6, -st], [-st * 1.6, -st]];
+        const pw = (X.rot ? L.h : L.w) * X.sc, ph = (X.rot ? L.w : L.h) * X.sc;
+        const inside = (px, py) => px - w / 2 >= X.ox - 6 && px + w / 2 <= X.ox + pw + 6 && py - h / 2 >= X.oy - 6 && py + h / 2 <= X.oy + ph + 6;
+        for (const [dx, dy] of cands) { if (!hit(x + dx, y2 + dy) && inside(x + dx, y2 + dy)) { x2 = x + dx; y2 = y2 + dy; break; } }
+      }
+      boxes.push({ x: x2, y: y2, w, h }); seen.add(a.label);
+      g.fillStyle = 'rgba(21,22,24,.78)'; roundRect(g, x2 - w / 2, y2 - h / 2, w, h, 10); g.fill();
+      g.fillStyle = a.outdoor ? '#cdc5b3' : '#f4ecd9'; g.font = `700 ${f1}px ${FONT}`; g.fillText(a.label, x2, sub ? y2 - (fsm ? 5.5 : 7) : y2 + 1);
+      if (sub) { g.fillStyle = '#d9b871'; g.font = `500 ${f2}px ${FONT}`; g.fillText(sub, x2, y2 + (fsm ? 7.5 : 9)); }
     }
   }
   if (S[cur].level === levelId) {
@@ -1044,7 +1053,7 @@ function drawPlanTo(cv, levelId, opts) {
   return hits;
 }
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-function drawPlan() { const small = Math.min(innerWidth, innerHeight) < 600; planHit = drawPlanTo(planCv, planLevel, { pad: small ? 30 : 70, padTop: small ? 130 : 118, padBot: small ? 220 : 140, labels: true, dot: small ? 6 : 6.5, cone: 46, rotate: true, frame: true }); }
+function drawPlan() { const small = Math.min(innerWidth, innerHeight) < 600; planHit = drawPlanTo(planCv, planLevel, { pad: small ? 22 : 56, padTop: small ? 120 : 112, padBot: small ? 205 : 128, labels: true, dot: small ? 6 : 6.5, cone: 46, rotate: true, frame: true }); }
 const miniEl = $('#mini'), miniCv = miniEl.querySelector('canvas');
 let lastMini = 0;
 function drawMini() {
