@@ -75,7 +75,7 @@
     poster: 'preview/105-simpson-road/cover.jpg',
     thumb: 'preview/105-simpson-road/cover-t.jpg',
     tour: 'preview/105-simpson-road/tour.html',
-    v: '1797310001',
+    v: '1797310011',
     page: 'preview/105-simpson-road/',
     start: '#p18-h505',
     note: 'A real listing we captured: 105 Simpson Road, Ranui, shown with the agent’s and vendors’ permission. Temporary items were digitally tidied away.',
@@ -101,7 +101,7 @@
       ['Bedroom 1', '#p51-h590'], ['Downstairs', '#p13-h419'], ['Lower deck', '#p23-h367']
     ]
   };
-  CHILTON.v = '1797310002';
+  CHILTON.v = '1797310012';
   CHILTON.note = 'A real listing we captured: 3/2 Chilton Place, Mellons Bay, shown with the agent’s and vendors’ permission. Personal photos are blurred.';
   const LISTINGS = [SIMPSON, CHILTON];
   let FEATURED = LISTINGS[0];
