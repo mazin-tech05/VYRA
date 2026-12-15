@@ -81,8 +81,6 @@
     ] }
   ];
   function initMenus() {
-    const fh = MZ.$('#footHomes');
-    if (fh && MZ.data) fh.innerHTML = MZ.data.homes.map((h) => `<li><a href="listing.html?home=${h.id}">${MZ.esc(h.short)}</a></li>`).join('');
     const cl = MZ.$('#creditList');
     if (cl && MZ.data && MZ.data.credits) {
       cl.innerHTML = MZ.data.credits.map((c) => `<li><b>${MZ.esc(c.what)}:</b> <a href="${c.url}" target="_blank" rel="noopener">“${MZ.esc(c.title)}”</a> by ${MZ.esc(c.author)}, <a href="${c.licenseUrl}" target="_blank" rel="noopener">${MZ.esc(c.license)}</a>. ${MZ.esc(c.changes)}</li>`).join('');
@@ -92,7 +90,7 @@
   // ---------- full-screen menu ----------
   // Same menu on every page, built here so the pages only carry the button.
   const MENU_LINKS = [
-    ['index.html#work', 'Examples'],
+    ['index.html#work', 'Our listings'],
     ['index.html#renovate', 'Virtual staging'],
     ['index.html#services', 'Services'],
     ['index.html#why', 'Why VYRA'],
@@ -111,7 +109,7 @@
     menu.innerHTML = `<div class="fsm-in">
       <ul class="fsm-links">${MENU_LINKS.map(([href, t], i) =>
         `<li><a href="${href}" style="--i:${i}"><small>${String(i + 1).padStart(2, '0')}</small>${MZ.esc(t)}</a></li>`).join('')}</ul>
-      <div class="fsm-media"><img src="assets/img/homes/villa/living.jpg" alt="" loading="lazy"><span class="badge">Sample home</span></div>
+      <div class="fsm-media"><img src="assets/img/real/lounge-m.jpg" alt="" loading="lazy"><span class="badge">105 Simpson Road, Ranui</span></div>
       <div class="fsm-foot">
         <div><h6>Services</h6><ul>${feats.map((f) => `<li><a href="${f.href}"${f.view ? ` data-show-view="${f.view}"` : ''}>${MZ.esc(f.t)}</a></li>`).join('')}</ul></div>
       </div>

@@ -43,17 +43,17 @@
     tour: {
       title: 'Walk through it before the open home',
       lede: 'Buyers explore every room in 3D on their phone or laptop, and jump straight to the kitchen, the terrace or the main bedroom.',
-      note: (h) => `Live 3D scan, streamed in your browser. ${h.scanNote || ''} Licensed sample scan; credits at the bottom of the page.`
+      note: () => ''
     },
     photo: {
-      title: 'Photos finished, nothing invented',
-      lede: 'Light, colour and sharpness are corrected so every room looks its best, on a grey day or a sunny one.',
-      note: () => 'Drag the handle. Only light and colour change, worked out live in your browser. Every edit is logged and labelled.'
+      title: 'Photos finished, every edit labelled',
+      lede: 'From our latest job: a pile of timber, a dirt pile and a bin were tidied out of the backyard, and the light and colour were finished. Drag the handle to compare.',
+      note: () => 'Backyard at 105 Simpson Road, Ranui, shown with the agent’s and vendors’ permission. Tidied items are temporary things only, never permanent features, and edited images are labelled.'
     },
     plan: {
-      title: 'A floor plan buyers can click',
-      lede: 'Tap a room to see its size, then step straight into it in the 3D tour.',
-      note: () => 'Plan traced from the 3D scan. Sizes are approximate.'
+      title: 'A floor plan buyers can click, and a 3D model',
+      lede: 'From our latest job. Tap a room to see its size, switch floors, and watch the whole house turn in 3D.',
+      note: () => '105 Simpson Road, Ranui. Plan traced from the 3D scan; room sizes from the listing and council records, approximate.'
     },
     staging: {
       title: 'Furnish it, right inside the 3D tour',
@@ -63,14 +63,10 @@
     privacy: {
       title: 'Personal things stay personal',
       lede: 'Before anything goes public we blur family photos, faces, mail and number plates. Your vendors will notice.',
-      note: () => 'Example from the hall of Sample home 2. Drag across the photo to blur anything else.'
+      note: () => 'Lounge at 3/2 Chilton Place, Mellons Bay: the family photo was blurred before the tour went live. The unblurred original is never published.'
     }
   };
-  let home = D.homes[0];
-  // Real listing shown first in the player. Only the 3D tour view uses it; the other
-  // demos (plan, photo, privacy, staging) switch back to the sample homes.
-  // Real listings shown first in the player (newest first). Only the 3D tour view uses them; the
-  // other demos (plan, photo, privacy, staging) switch back to the sample homes.
+  // The two real listings we captured. Newest first.
   const SIMPSON = {
     id: 'simpson',
     short: '105 Simpson Road',
@@ -125,54 +121,32 @@
       ${LISTINGS.map((L, i) => `<button type="button" role="radio" aria-checked="${i === 0}" data-home="${L.id}">
         <span class="hp-th" style="background-image:url('${L.thumb}')"></span>
         <span class="hp-tx"><b>${esc(L.short)}</b><small>${esc(L.sub)}</small></span>
-      </button>`).join('')}` + D.homes.map((h, i) => `
-      <button type="button" role="radio" aria-checked="false" data-home="${h.id}">
-        <span class="hp-th" style="background-image:url('${h.photos[0].src.replace('.jpg', '-t.jpg')}')"></span>
-        <span class="hp-tx"><b>${esc(h.short)}</b><small>${esc(h.suburb)} · ${h.plan.rooms.filter((r) => r.cam).length} rooms in 3D</small></span>
-      </button>`).join('');
+      </button>`).join('')}`;
     $$('button', host).forEach((b) => b.addEventListener('click', () => setHome(b.dataset.home)));
   }
 
   function setHome(id) {
     const real = LISTINGS.find((L) => L.id === id);
-    if (real) {
-      if (featured && FEATURED.id === id) return;
-      featured = true; FEATURED = real;
-      $$('#homePick button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.home === id)));
-      stopTour(); stopStaging();
-      if (view !== 'tour' && picker) picker.select('tour'); else showView('tour');
-      return;
-    }
-    if (home.id === id && !featured) return;
-    featured = false;
-    home = D.home(id);
+    if (!real || FEATURED.id === id) return;
+    FEATURED = real;
     $$('#homePick button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.home === id)));
     stopTour();
-    stopStaging();
-    showView(view);
-    if (launch.shown) renderLaunch();
+    if (view !== 'tour' && picker) picker.select('tour'); else showView('tour');
   }
 
   function showView(v) {
-    if (featured && v !== 'tour') {
-      // the other demos run on the sample homes
-      featured = false;
-      home = D.homes[0];
-      stopTour();
-      $$('#homePick button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.home === home.id)));
-    }
     view = v;
     $$('#stage > .view').forEach((el) => el.classList.toggle('on', el.dataset.view === v));
     const meta = views[v];
     $('#work-title').textContent = meta.title;
     $('#work-lede').textContent = meta.lede;
-    $('#work-note').textContent = (featured && v === 'tour') ? FEATURED.note : meta.note(home);
-    $('#tourRoomsHome').hidden = v !== 'tour' && !(v === 'staging' && STAGING_LIVE);
+    $('#work-note').textContent = v === 'tour' ? FEATURED.note : meta.note();
+    $('#tourRoomsHome').hidden = v !== 'tour';
+    const vid = $('#rplanVideo'); if (vid && v !== 'plan') vid.pause();
     if (v === 'tour') renderTourPoster();
     if (v === 'photo') renderPhoto();
     if (v === 'plan') renderPlan();
     if (v === 'privacy') renderPrivacy();
-    if (v === 'staging') renderStaging();
   }
 
   function side(html) { $('#stageSide').innerHTML = html; }
@@ -182,7 +156,7 @@
 
   // ---- 3D tour, embedded ----
   function renderTourPoster() {
-    if (featured) {
+    {
       $('#tourPosterImg').src = FEATURED.poster;
       $('#tourRoomsHome').innerHTML = FEATURED.rooms.map(([n, h]) => `<button type="button" data-spot="${h}">${esc(n)}</button>`).join('');
       $$('#tourRoomsHome button').forEach((b) => b.addEventListener('click', () => jumpFeatured(b.dataset.spot)));
@@ -233,7 +207,7 @@
     try { MZ.analytics.track(FEATURED.id, 'tour-open'); } catch (e) { /* ignore */ }
   }
   function startTour(roomId) {
-    if (featured) { startFeatured(); return; }
+    startFeatured(); return;
     const frame = $('#tourFrameHome');
     tour.frame = frame;
     if (!frame.src || frame.dataset.home !== home.id) {
@@ -447,7 +421,7 @@
       start.querySelector('.badge').textContent = 'Coming soon';
       start.querySelector('.tour-play').hidden = true;
       start.querySelector('.tourdemo-cta').textContent = 'Virtual staging is coming soon';
-      $('#picker [data-view="staging"]').hidden = true;
+      const sb = $('#picker [data-view="staging"]'); if (sb) sb.hidden = true;
       return;
     }
     $('#stageStart').addEventListener('click', () => startStaging());
@@ -488,62 +462,78 @@
   }
 
   // ---- photo finishing ----
+  const PHOTO = { before: 'assets/img/real/wood-before.jpg', after: 'assets/img/real/wood-after.jpg' };
+  let photoReady = null;
   async function renderPhoto() {
-    const key = home.id + ':photo';
-    const shot = home.photos.find((p) => p.room === home.enhanceDemo) || home.photos[0];
-    const src = home.enhanceSrc || shot.src;
-    $('#photoBefore').src = src;
-    if (!cache[key]) {
-      cache[key] = (async () => {
-        const img = await MZ.photo.loadImage(src);
-        const c = MZ.photo.toCanvas(img, 1600);
-        const params = MZ.photo.autoParams(c);
-        return { canvas: MZ.photo.apply(c, params), changes: MZ.photo.describe(params) };
-      })();
-    }
+    $('#photoBefore').src = PHOTO.before;
+    if (!photoReady) photoReady = MZ.photo.loadImage(PHOTO.after);
     try {
-      const res = await cache[key];
-      if (home.id + ':photo' !== key || view !== 'photo') return;
+      const img = await photoReady;
+      if (view !== 'photo') return;
       const out = $('#photoAfter');
-      out.width = res.canvas.width; out.height = res.canvas.height;
-      out.getContext('2d').drawImage(res.canvas, 0, 0);
+      out.width = img.naturalWidth; out.height = img.naturalHeight;
+      out.getContext('2d').drawImage(img, 0, 0);
       const cmp = MZ.initCompare($('#photoCompare'));
       if (cmp && cmp.replay) cmp.replay();
-      changeList('What changed', res.changes.length ? res.changes : [{ k: 'Nothing', v: 'already well exposed' }], `${esc(shot.caption)} · the original stays one tap away on the listing.`);
+      changeList('What changed', [
+        { k: 'Pile of timber', v: 'tidied away', d: 'Temporary item by the house' },
+        { k: 'Dirt pile', v: 'tidied away', d: 'Garden work in progress' },
+        { k: 'Wheelie bin', v: 'tidied away' },
+        { k: 'Light and colour', v: 'finished', d: 'Natural, true-to-life tones' },
+        { k: 'Permanent features', v: 'untouched', d: 'Fence, deck, lawn and house as they are' }
+      ], 'Backyard, 105 Simpson Road, Ranui · edited images are always labelled.');
     } catch (e) { console.warn(e); }
   }
 
   // ---- floor plan ----
-  function renderPlan() {
-    const fp = MZ.floorplan.mount($('#planDemo'), {
-      plan: home.plan,
-      onRoom: (room) => {
-        sideRoom(room);
-      }
-    });
-    fp.showImage(true, 0.55);
-    const rooms = home.plan.rooms.filter((r) => r.name !== 'Hall');
-    side(`<h4>Rooms</h4><p class="small muted">Tap a room on the plan or below.</p><ul class="chg rooms">${rooms.map((r) =>
-      `<li><button type="button" data-plan-room="${r.id}"><span>${esc(r.name)}</span><b>${r.w.toFixed(1)} × ${r.d.toFixed(1)} m</b></button></li>`).join('')}</ul>`);
-    $$('#stageSide [data-plan-room]').forEach((b) => b.addEventListener('click', () => { fp.select(b.dataset.planRoom); sideRoom(home.plan.rooms.find((r) => r.id === b.dataset.planRoom)); }));
+  const PLAN = window.VYRA_PLAN;
+  let planLevel = 0, planRoom = null;
+  const fmtSize = (a) => a.size ? `${a.size[0].toFixed(1)} × ${a.size[1].toFixed(1)} m` : '';
+  const shortName = (n) => n.replace('Kitchenette / laundry', 'Kitchenette').replace('Walk-in wardrobe', 'Wardrobe').replace(/^Bedroom /, 'Bed ').replace('Bathroom', 'Bath').replace('Main bedroom', 'Main bed').replace('Family room', 'Family');
+  function drawPlan() {
+    const L = PLAN.levels[planLevel];
+    $('#realPlan .rplan-tabs').innerHTML = PLAN.levels.map((x, i) => `<button type="button" aria-pressed="${i === planLevel}" data-lv="${i}">${esc(x.title)}</button>`).join('');
+    $$('#realPlan .rplan-tabs button').forEach((b) => b.addEventListener('click', () => { planLevel = +b.dataset.lv; planRoom = null; drawPlan(); planSide(); }));
+    const pct = (v, t) => (v / t * 100).toFixed(3) + '%';
+    $('#rplanBox').innerHTML = `<div class="rplan-fit" style="aspect-ratio:${L.w} / ${L.h}">
+      <img src="${L.img}" alt="${esc(L.title)} plan of ${esc(PLAN.home)}">
+      ${L.areas.map((a, i) => a.rects.map((r) => `<button type="button" class="rp-hit${planRoom === i ? ' on' : ''}" data-room="${i}" aria-label="${esc(a.name)}" style="left:${pct(r[0], L.w)};top:${pct(r[1], L.h)};width:${pct(r[2] - r[0], L.w)};height:${pct(r[3] - r[1], L.h)}"></button>`).join('')).join('')}
+      ${L.areas.filter((a) => !['Hallway', 'Landing', 'Stairs'].includes(a.name)).map((a) => { const i = L.areas.indexOf(a); const r = a.rects[0]; const small = (r[2] - r[0]) < 90 || (r[3] - r[1]) < 60; return `<span class="rp-lab${a.out ? ' out' : ''}${small ? ' sm' : ''}${planRoom === i ? ' on' : ''}" style="left:${pct(a.cx, L.w)};top:${pct(a.cy, L.h)};max-width:${pct(Math.max(70, r[2] - r[0] + 10), L.w)}"><b>${esc((r[2] - r[0]) < 130 ? shortName(a.name) : a.name)}</b>${a.size && !small ? `<small>${fmtSize(a)}</small>` : ''}</span>`; }).join('')}
+    </div>`;
+    $$('#rplanBox .rp-hit').forEach((b) => b.addEventListener('click', () => { planRoom = +b.dataset.room; drawPlan(); planSide(); }));
+    fitPlan();
   }
-  function sideRoom(r) {
-    side(`<h4>${esc(r.name)}</h4>${r.thumb ? `<img class="side-img" src="${r.thumb}" alt="">` : ''}
-      <ul class="chg"><li><span>Size</span><b>${r.w.toFixed(1)} × ${r.d.toFixed(1)} m</b></li><li><span>Area</span><b>${r.area.toFixed(1)} m²</b></li></ul>
-      <p class="small dim mt1">${esc(r.note || '')}</p>
-      ${r.cam ? `<button class="btn btn-gold btn-sm mt1" type="button" id="sideJump">Step into it in 3D</button>` : ''}
-      <button class="btn btn-ghost btn-sm mt1" type="button" id="sideBack">All rooms</button>`);
-    const j = $('#sideJump'); if (j) j.addEventListener('click', () => jump(r.id));
-    $('#sideBack').addEventListener('click', renderPlan);
+  function fitPlan() {
+    const box = $('#rplanBox'), fit = box && box.querySelector('.rplan-fit');
+    if (!fit || !box.clientWidth) return;
+    const L = PLAN.levels[planLevel];
+    const k = Math.min(box.clientWidth / L.w, box.clientHeight / L.h);
+    fit.style.width = Math.floor(L.w * k) + 'px'; fit.style.height = Math.floor(L.h * k) + 'px';
+    fit.style.setProperty('--k', k.toFixed(3));
+  }
+  if ('ResizeObserver' in window) new ResizeObserver(fitPlan).observe(document.getElementById('rplanBox') || document.body);
+  function planSide() {
+    const L = PLAN.levels[planLevel];
+    const rooms = L.areas.map((a, i) => [a, i]).filter(([a]) => a.size);
+    side(`<h4>${esc(L.title)}</h4><p class="small muted">${esc(PLAN.home)} · tap a room</p><ul class="chg rooms">${rooms.map(([a, i]) =>
+      `<li><button type="button" data-plan-room="${i}" class="${planRoom === i ? 'on' : ''}"><span>${esc(a.name)}</span><b>${fmtSize(a)}</b></button></li>`).join('')}</ul>
+      <div class="btn-row mt1"><a class="btn btn-gold btn-sm" href="preview/105-simpson-road/#plans">See the full listing page</a></div>`);
+    $$('#stageSide [data-plan-room]').forEach((b) => b.addEventListener('click', () => { planRoom = +b.dataset.planRoom; drawPlan(); planSide(); }));
+  }
+  function renderPlan() {
+    drawPlan(); planSide();
+    const v = $('#rplanVideo');
+    if (v) { if (v.preload === 'none') { v.preload = 'auto'; v.load(); } const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); }
   }
 
   // ---- privacy check ----
   // Family photos on the hall wall of sample home 2, as fractions of the photo. The faces
   // are already blurred in the source image, so they can never be un-blurred on the page.
+  // The photo is already blurred at the source, so the original can never be shown on the page.
   const PRIVACY = {
-    src: 'assets/img/homes/apartment/privacy.jpg',
+    src: 'assets/img/real/privacy-chilton.jpg',
     marks: [
-      { x: 0.33, y: 0.11, w: 0.375, h: 0.31, kind: 'Family photos' }
+      { x: 0.33, y: 0.10, w: 0.33, h: 0.34, kind: 'Family photo' }
     ]
   };
   const pv = { src: null, boxes: PRIVACY.marks.slice(), blur: true, wired: false };
@@ -599,7 +589,7 @@
     const c = $('#pvCanvas');
     c.width = pv.src.width; c.height = pv.src.height;
     c.getContext('2d').drawImage(pv.src, 0, 0);
-    if (pv.blur) pv.boxes.forEach((b) => MZ.photo.blurRect(c, { x: b.x * c.width, y: b.y * c.height, w: b.w * c.width, h: b.h * c.height }));
+    pv.boxes.forEach((b) => MZ.photo.blurRect(c, { x: b.x * c.width, y: b.y * c.height, w: b.w * c.width, h: b.h * c.height }));
     $$('#pvStage .pbox').forEach((el) => el.remove());
     pv.boxes.forEach((b, i) => {
       const el = document.createElement('div');
@@ -609,11 +599,10 @@
       $('button', el).addEventListener('click', (e) => { e.stopPropagation(); pv.boxes.splice(i, 1); paintPrivacy(); });
       $('#pvStage').appendChild(el);
     });
-    side(`<h4>Blurred before publishing</h4><p class="small muted">Hall, Sample home 2</p>
+    side(`<h4>Blurred before publishing</h4><p class="small muted">Lounge, 3/2 Chilton Place</p>
       <ul class="chg">${pv.boxes.length ? pv.boxes.map((b) => `<li><span>${esc(b.kind)}</span><b>blurred</b></li>`).join('') : '<li><span>Nothing marked</span><b>—</b></li>'}</ul>
-      <label class="check mt1"><input type="checkbox" id="pvShow" ${pv.blur ? 'checked' : ''}> Show the blur</label>
+      <p class="small dim mt1">Drag across the photo to blur anything else. The unblurred original never leaves our computer.</p>
       <button class="btn btn-ghost btn-sm mt1" type="button" id="pvReset">Reset the example</button>`);
-    $('#pvShow').addEventListener('change', (e) => { pv.blur = e.target.checked; paintPrivacy(); });
     $('#pvReset').addEventListener('click', () => { pv.boxes = PRIVACY.marks.slice(); pv.blur = true; paintPrivacy(); });
   }
 
@@ -631,7 +620,7 @@
   }
   async function renderLaunch() {
     const run = ++launch.run;
-    const L = home;
+    const L = null; if (!L) return;
     const photos = L.photos.map((p) => p.src);
     const copy = MZ.mk.copy(L);
     const url = MZ.mk.listingUrl(L);
@@ -700,13 +689,13 @@
   function initViewLinks() {
     document.addEventListener('click', (e) => {
       const a = e.target.closest('[data-show-view]');
-      if (!a || !picker) return;
+      if (!a || !picker || a.dataset.showView === 'staging') return;
       e.preventDefault();
       picker.select(a.dataset.showView);
       document.getElementById('work').scrollIntoView({ behavior: 'smooth' });
     });
     const v = new URLSearchParams(location.search).get('view');
-    if (v && views[v]) picker.select(v);
+    if (v && views[v] && v !== 'staging') picker.select(v);
   }
 
   function initStage() {
@@ -718,9 +707,7 @@
     initViewLinks();
     // warm up the photo demos when the browser is idle
     const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1500));
-    idle(() => {
-      D.homes.forEach((h) => { /* preload posters */ const i = new Image(); i.src = h.tour.poster; });
-    });
+    idle(() => { [PHOTO.before, PHOTO.after, CHILTON.poster].forEach((src) => { const i = new Image(); i.src = src; }); });
   }
 
   // ---------- quote form ----------

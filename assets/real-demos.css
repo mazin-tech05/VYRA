@@ -1,0 +1,31 @@
+/* Real-listing demos: floor plan + slowly turning 3D model (105 Simpson Road) */
+.rplan { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); background: var(--panel); }
+.rplan-plan { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 1rem 1rem 1rem 1.2rem; }
+.rplan-tabs { display: flex; gap: .35rem; margin-bottom: .7rem; }
+.rplan-tabs button { font: inherit; font-size: .8rem; padding: .4rem .85rem; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); cursor: pointer; transition: background .25s, color .25s, border-color .25s; }
+.rplan-tabs button:hover { border-color: var(--gold-line); color: var(--ink); }
+.rplan-tabs button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 600; }
+.rplan-box { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
+.rplan-fit { position: relative; }
+.rplan-fit img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rp-hit { position: absolute; border: 0; padding: 0; background: transparent; cursor: pointer; border-radius: 2px; transition: background .2s; }
+.rp-hit:hover { background: rgba(184, 145, 63, .14); }
+.rp-hit.on { background: rgba(184, 145, 63, .26); box-shadow: inset 0 0 0 2px rgba(160, 122, 48, .8); }
+.rp-lab { position: absolute; transform: translate(-50%, -50%); text-align: center; pointer-events: none; line-height: 1.12; width: max-content; }
+.rp-lab b { display: block; font-size: max(7px, calc(var(--k, .6) * 30px)); font-weight: 700; color: #2b2723; }
+.rp-lab small { display: block; font-size: max(6px, calc(var(--k, .6) * 24px)); color: #6b6258; }
+.rp-lab.sm b { font-size: max(6px, calc(var(--k, .6) * 22px)); font-weight: 600; }
+.rp-lab.out b { color: #7a7167; font-weight: 500; }
+.rp-lab.on b { color: #80601c; }
+.rplan-model { position: relative; min-height: 0; background: #f3efe8; border-left: 1px solid var(--line); overflow: hidden; }
+.rplan-model video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: scale(1.22); }
+.rplan-model .badge { position: absolute; left: .8rem; top: .8rem; background: rgba(251, 249, 245, .9); color: var(--ink); border-color: var(--line); }
+#stageSide .chg.rooms button.on span { color: var(--gold-ink); font-weight: 700; }
+@media (max-width: 640px) {
+  #stage:has(.view.on .rplan) { aspect-ratio: 3 / 5; }
+  .rp-lab.sm { display: none; }
+  .rplan { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.25fr) minmax(0, 1fr); }
+  .rplan-model { border-left: 0; border-top: 1px solid var(--line); }
+  .rplan-plan { padding: .7rem; }
+  .rp-lab small { display: none; }
+}
