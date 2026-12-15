@@ -50,3 +50,5 @@ header.site.over { background: transparent; }
 /* menu links: never fade to cream on the light header */
 nav.links a:hover, nav.links a:focus-visible, nav.links a:active, nav.links a[aria-current="page"], .dd-btn:hover, .dd.open .dd-btn,
 header.site.over nav.links a:hover, header.site.over nav.links a:focus-visible, header.site.over nav.links a:active, header.site.over .dd-btn:hover, header.site.over .dd.open .dd-btn { color: var(--gold-ink) !important; }
+.rl-play, .tour-play { padding-left: 4px !important; }
+.rl-play svg, .tour-play svg { flex: none; }
