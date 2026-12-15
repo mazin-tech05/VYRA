@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap">
   <link rel="stylesheet" href="styles.css?v=20261214b">
   <link rel="stylesheet" href="pages.css?v=20261118c">
-<link rel="stylesheet" href="theme.css?v=20261215b">
+<link rel="stylesheet" href="theme.css?v=20261215c">
 <link rel="stylesheet" href="assets/hero-map.css?v=20261215b">
 <link rel="stylesheet" href="assets/real-demos.css?v=20261215">
 </head>
@@ -409,5 +409,16 @@
 <script src="assets/js/marketing.js?v=20261118c"></script>
 <script src="assets/js/real-plan.js?v=20261215"></script>
 <script src="assets/js/home.js?v=20261215b"></script>
+<script>
+/* Phones without a full-screen API: stretch the embedded tour over the whole screen. */
+window.addEventListener('message', function (e) {
+  if (e.origin !== location.origin || !e.data || e.data.vyra !== 'toggle-full') return;
+  var f = [].slice.call(document.querySelectorAll('iframe')).find(function (x) { return x.contentWindow === e.source; });
+  if (!f) return;
+  var on = !f.classList.contains('vyra-full');
+  f.classList.toggle('vyra-full', on);
+  document.documentElement.classList.toggle('vyra-fs', on);
+});
+</script>
 </body>
 </html>

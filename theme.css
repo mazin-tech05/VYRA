@@ -52,3 +52,7 @@ nav.links a:hover, nav.links a:focus-visible, nav.links a:active, nav.links a[ar
 header.site.over nav.links a:hover, header.site.over nav.links a:focus-visible, header.site.over nav.links a:active, header.site.over .dd-btn:hover, header.site.over .dd.open .dd-btn { color: var(--gold-ink) !important; }
 .rl-play, .tour-play { padding-left: 4px !important; }
 .rl-play svg, .tour-play svg { flex: none; }
+/* stretched tour on phones (see the toggle-full message) */
+html.vyra-fs, html.vyra-fs body { overflow: hidden !important; }
+html.vyra-fs body * { transform: none !important; animation: none !important; filter: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; contain: none !important; }
+iframe.vyra-full { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; max-height: none !important; z-index: 2147483000 !important; border-radius: 0 !important; margin: 0 !important; }

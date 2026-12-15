@@ -1241,9 +1241,20 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 playBtn.addEventListener('click', () => { if (auto) stopAuto(); else startAuto(); });
 
 // ------------------------------------------------------------------ chrome
+// Full screen. iPhone Safari has no full-screen API for pages, so there the page that embeds the
+// tour stretches it over the whole screen instead (the same button shrinks it back).
+const fsOK = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const fakeFull = () => {
+  if (framed) { try { parent.postMessage({ vyra: 'toggle-full' }, location.origin); } catch { /* ignore */ } }
+  else toast('Turn your phone sideways for a bigger view');
+};
 $('#btnFull').addEventListener('click', () => {
   const el = document.documentElement;
-  if (!document.fullscreenElement) (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el); else document.exitFullscreen?.();
+  if (!fsOK) { fakeFull(); return; }
+  if (!(document.fullscreenElement || document.webkitFullscreenElement)) {
+    const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+    if (p && p.catch) p.catch(fakeFull);
+  } else (document.exitFullscreen || document.webkitExitFullscreen).call(document);
 });
 function writeURL() {
   if (mode !== 'walk') return;

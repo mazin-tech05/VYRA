@@ -208,7 +208,7 @@ body.is-expired main > :not(.expired), body.is-expired .ribbon, body.is-expired 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 </style>
 <meta name="theme-color" content="#f3efe8">
-<link rel="stylesheet" href="../../theme.css?v=20261215b">
+<link rel="stylesheet" href="../../theme.css?v=20261215c">
 </head>
 <body>
 
@@ -378,5 +378,16 @@ var PREVIEW_ENDS = new Date('2026-11-29T23:59:59+13:00');
 })();
 </script>
 
+<script>
+/* Phones without a full-screen API: stretch the embedded tour over the whole screen. */
+window.addEventListener('message', function (e) {
+  if (e.origin !== location.origin || !e.data || e.data.vyra !== 'toggle-full') return;
+  var f = [].slice.call(document.querySelectorAll('iframe')).find(function (x) { return x.contentWindow === e.source; });
+  if (!f) return;
+  var on = !f.classList.contains('vyra-full');
+  f.classList.toggle('vyra-full', on);
+  document.documentElement.classList.toggle('vyra-fs', on);
+});
+</script>
 </body>
 </html>
