@@ -36,6 +36,6 @@ header.site.over { background: rgba(243,239,232,.9) !important; color: var(--ink
 header.site.over nav.links { color: var(--dim) !important; }
 header.site.over .menu-btn { border-color: var(--line) !important; }
 header.site.over .menu-btn i { background: var(--ink) !important; }
-header.site.over .bar-right > .btn-gold { --fill: #8f6d24; --fill-text: #fbf9f5; }
+header.site.over .bar-right > .btn-gold { --fill: #e2b84e; --fill-text: #2b2723; }
 @media (max-width: 860px) { .hero-split .split { grid-template-columns: 1fr; } .nz-map { width: min(100%, 330px); } }
 @media (max-width: 480px) { .nz-label { top: calc(var(--y) - 17%); padding: .45rem .7rem; } .nz-label b { font-size: .82rem; } .nz-label small { font-size: .68rem; } }
