@@ -263,7 +263,7 @@ const loaderBar = $('#loader .bar i');
 const setLoad = (f) => { loaderBar.style.width = Math.round(f * 100) + '%'; };
 
 // ------------------------------------------------------------------ data
-const tour = await (await fetch('tour.json?v=1798100000')).json();
+const tour = await (await fetch('tour.json?v=1798400000')).json();
 setLoad(.15);
 async function fetchB64(url) {
   const txt = await (await fetch(url)).text();
@@ -271,7 +271,7 @@ async function fetchB64(url) {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out.buffer;
 }
-let depthBuf = new Uint16Array(await fetchB64('depth.txt?v=1798100000'));
+let depthBuf = new Uint16Array(await fetchB64('depth.txt?v=1798400000'));
 setLoad(.3);
 const S = tour.sweeps;
 S.forEach((s) => { s.v = new THREE.Vector3(...s.p); s.fl = new THREE.Vector3(s.p[0], s.p[1] + s.f, s.p[2]); });
@@ -403,7 +403,7 @@ const blobs = new Map();
 function getBlob(n, size) {
   const key = `${n}_${size}`;
   if (blobs.has(key)) { const b = blobs.get(key); blobs.delete(key); blobs.set(key, b); return b; }
-  const get = (sz) => fetch(`strips/${n}_${sz}.jpg?v=1798100000`).then((r) => { if (!r.ok) throw new Error('pano ' + key); return r.blob(); });
+  const get = (sz) => fetch(`strips/${n}_${sz}.jpg?v=1798400000`).then((r) => { if (!r.ok) throw new Error('pano ' + key); return r.blob(); });
   const p = size === 2560 ? get(2560).catch(() => get(2048)) : get(size);   // sharpest file available
   p.catch(() => blobs.delete(key));
   blobs.set(key, p);
@@ -894,7 +894,7 @@ function loadModel() {
       vertexShader: `uniform float size; uniform float scale; uniform vec2 show; attribute vec3 color; attribute float lvl; varying vec3 vC; varying float vHide; varying float vD;
         void main(){ vC = color; vHide = lvl < 0.5 ? 1.0 - show.x : 1.0 - show.y;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          vD = -mv.z; gl_PointSize = clamp(size * scale / -mv.z, 1.6, 10.0); gl_Position = projectionMatrix * mv; }`,
+          vD = -mv.z; gl_PointSize = clamp(size * scale / -mv.z, 1.5, 7.0); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: `uniform float fade; uniform float fogA; uniform float fogB; varying vec3 vC; varying float vHide; varying float vD;
         void main(){ if (vHide > 0.5) discard; vec2 p = gl_PointCoord - 0.5; float r = dot(p, p); if (r > 0.25) discard;
           float shade = (1.0 - r * 0.8) * mix(1.0, 0.5, smoothstep(fogA, fogB, vD));   // bead shading + depth cue
@@ -927,7 +927,7 @@ function loadModel() {
   })();
   return modelReady;
 }
-const modelUniforms = { size: { value: 0.05 }, scale: { value: innerHeight / 2 }, show: { value: new THREE.Vector2(1, 1) }, fade: { value: 1 }, fogA: { value: 10 }, fogB: { value: 30 } };
+const modelUniforms = { size: { value: 0.04 }, scale: { value: innerHeight / 2 }, show: { value: new THREE.Vector2(1, 1) }, fade: { value: 1 }, fogA: { value: 10 }, fogB: { value: 30 } };
 function modelFade(f) { modelUniforms.fade.value = f; }
 let autoSpin = true;
 const mray = new THREE.Raycaster();
@@ -1459,7 +1459,7 @@ if (deep || params.get('view') === 'walk') {
 }
 
 // finer 3D shape for smoother moves, fetched quietly after the tour is up
-setTimeout(() => fetchB64('depth_hi.txt?v=1798100000').then((buf) => {
+setTimeout(() => fetchB64('depth_hi.txt?v=1798400000').then((buf) => {
   const hi = new Uint16Array(buf); if (hi.length !== S.length * DW * DH * 4) return;
   depthBuf = hi; DW *= 2; DH *= 2; geoCache.clear();
   depCache.forEach((t) => t.dispose()); depCache.clear();
