@@ -8,12 +8,12 @@
 <meta name="description" content="Interactive 3D walkthrough captured by VYRA.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="VYRA">
-<meta property="og:title" content="1/17 Septimus Place, Henderson · 3D walkthrough">
+<meta property="og:title" content="1/17 Septimus Place, Henderson Heights · 3D walkthrough">
 <meta property="og:description" content="Walk through every room, view the floor plans and 3D model. Captured by VYRA.">
 <meta property="og:image" content="https://vyra.co.nz/preview/1-17-septimus-place/thumb.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Lounge at 1/17 Septimus Place, Henderson">
+<meta property="og:image:alt" content="Lounge at 1/17 Septimus Place, Henderson Heights">
 <meta property="og:url" content="https://vyra.co.nz/preview/1-17-septimus-place/tour.html">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="brand-mark.svg" type="image/svg+xml">
@@ -263,7 +263,7 @@ const loaderBar = $('#loader .bar i');
 const setLoad = (f) => { loaderBar.style.width = Math.round(f * 100) + '%'; };
 
 // ------------------------------------------------------------------ data
-const tour = await (await fetch('tour.json?v=1798400000')).json();
+const tour = await (await fetch('tour.json?v=1798600000')).json();
 setLoad(.15);
 async function fetchB64(url) {
   const txt = await (await fetch(url)).text();
@@ -271,7 +271,7 @@ async function fetchB64(url) {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out.buffer;
 }
-let depthBuf = new Uint16Array(await fetchB64('depth.txt?v=1798400000'));
+let depthBuf = new Uint16Array(await fetchB64('depth.txt?v=1798600000'));
 setLoad(.3);
 const S = tour.sweeps;
 S.forEach((s) => { s.v = new THREE.Vector3(...s.p); s.fl = new THREE.Vector3(s.p[0], s.p[1] + s.f, s.p[2]); });
@@ -403,7 +403,7 @@ const blobs = new Map();
 function getBlob(n, size) {
   const key = `${n}_${size}`;
   if (blobs.has(key)) { const b = blobs.get(key); blobs.delete(key); blobs.set(key, b); return b; }
-  const get = (sz) => fetch(`strips/${n}_${sz}.jpg?v=1798400000`).then((r) => { if (!r.ok) throw new Error('pano ' + key); return r.blob(); });
+  const get = (sz) => fetch(`strips/${n}_${sz}.jpg?v=1798600000`).then((r) => { if (!r.ok) throw new Error('pano ' + key); return r.blob(); });
   const p = size === 2560 ? get(2560).catch(() => get(2048)) : get(size);   // sharpest file available
   p.catch(() => blobs.delete(key));
   blobs.set(key, p);
@@ -1459,7 +1459,7 @@ if (deep || params.get('view') === 'walk') {
 }
 
 // finer 3D shape for smoother moves, fetched quietly after the tour is up
-setTimeout(() => fetchB64('depth_hi.txt?v=1798400000').then((buf) => {
+setTimeout(() => fetchB64('depth_hi.txt?v=1798600000').then((buf) => {
   const hi = new Uint16Array(buf); if (hi.length !== S.length * DW * DH * 4) return;
   depthBuf = hi; DW *= 2; DH *= 2; geoCache.clear();
   depCache.forEach((t) => t.dispose()); depCache.clear();
