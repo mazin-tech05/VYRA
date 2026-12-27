@@ -263,7 +263,7 @@ const loaderBar = $('#loader .bar i');
 const setLoad = (f) => { loaderBar.style.width = Math.round(f * 100) + '%'; };
 
 // ------------------------------------------------------------------ data
-const tour = await (await fetch('tour.json?v=1798400000')).json();
+const tour = await (await fetch('tour.json?v=1798700000')).json();
 setLoad(.15);
 async function fetchB64(url) {
   const txt = await (await fetch(url)).text();
